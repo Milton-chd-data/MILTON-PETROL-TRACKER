@@ -9,7 +9,6 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
 
-  <!-- Header -->
   <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-20">
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
       <div>
@@ -29,16 +28,15 @@
 
   <main class="max-w-5xl mx-auto px-4 py-5 space-y-5">
 
-    <!-- Status Toast -->
     <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900"></div>
 
-    <!-- ==================== DELIVERY BOY VIEW ==================== -->
+    <!-- DELIVERY BOY VIEW -->
     <section id="boyView" class="space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-slate-800">Nayi Trip Entry</h2>
           <span class="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full font-medium">
-            Rate: ₹<span id="rateLabel">3.5</span> / KM
+            Rate: ₹<span id="rateLabel">3</span> / KM
           </span>
         </div>
 
@@ -48,10 +46,10 @@
             <input id="boyName" list="boyList" type="text" placeholder="Apna naam likho ya select karo"
               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <datalist id="boyList">
-              <option value="Raju"></option>
-              <option value="Sandeep"></option>
-              <option value="Vikas"></option>
-              <option value="Amit"></option>
+              <option value="BRIJ MOHAN"></option>
+              <option value="SARDARA SINGH"></option>
+              <option value="RAMAKANT"></option>
+              <option value="SUNIL"></option>
             </datalist>
           </div>
           <div>
@@ -63,7 +61,6 @@
           </div>
         </div>
 
-        <!-- Quick Location Chips -->
         <div>
           <p class="text-[11px] font-semibold text-slate-500 mb-1.5">Quick Places (Tap karke bharo):</p>
           <div class="flex flex-wrap gap-1.5" id="chipsContainer"></div>
@@ -101,7 +98,6 @@
         <p id="livePreview" class="text-xs text-slate-500 min-h-[1rem]"></p>
       </div>
 
-      <!-- Today's Trips for selected boy -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-sm font-bold text-slate-800">Selected Date Trips</h3>
@@ -113,9 +109,8 @@
       </div>
     </section>
 
-    <!-- ==================== ADMIN REPORT VIEW ==================== -->
+    <!-- ADMIN REPORT VIEW -->
     <section id="adminView" class="hidden space-y-4">
-      <!-- Filters -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-base font-bold text-slate-800">Admin Date-Wise Report</h2>
@@ -160,7 +155,6 @@
         </div>
       </div>
 
-      <!-- KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
           <p class="text-[11px] text-slate-500 font-semibold">Total Trips</p>
@@ -180,13 +174,11 @@
         </div>
       </div>
 
-      <!-- Boy-wise Summary -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <h3 class="text-sm font-bold text-slate-800 mb-2">Boy-wise Summary (Pending ₹)</h3>
         <div id="boySummaryCards" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
       </div>
 
-      <!-- Table -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
@@ -211,14 +203,12 @@
   </main>
 
   <script>
-    // ==================== SUPABASE CONFIG ====================
     const SUPABASE_URL = 'https://yagfecxodwsmkwayqsbe.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhZ2ZlY3hvZHdzbWt3YXlxc2JlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzMzIxNzAsImV4cCI6MjEwNzkwODE3MH0.i7SLRrrwNGXqT82SVsD8Pyiw6yLhVO-0ycs8YyesvHc';
-    const RATE_PER_KM = 3.5;
+    const RATE_PER_KM = 3;
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Quick Tricity preset locations with approx coords for fallback
     const PRESETS = [
       { name: 'Sarangpur', lat: 30.7662, lon: 76.7431 },
       { name: 'Bhabat / Zirakpur', lat: 30.6512, lon: 76.8173 },
@@ -232,7 +222,6 @@
     let adminRows = [];
     let activeChipTarget = 'fromLoc';
 
-    // ==================== INIT ====================
     document.getElementById('rateLabel').textContent = RATE_PER_KM;
     const todayStr = new Date().toISOString().split('T')[0];
     document.getElementById('tripDate').value = todayStr;
@@ -253,7 +242,6 @@
     const savedBoy = localStorage.getItem('milton_boy_name');
     if (savedBoy) document.getElementById('boyName').value = savedBoy;
 
-    // Build preset chips
     const chipsDiv = document.getElementById('chipsContainer');
     PRESETS.forEach(p => {
       const btn = document.createElement('button');
@@ -294,7 +282,6 @@
       else loadBoyTrips();
     }
 
-    // ==================== DISTANCE CALCULATION ====================
     async function geocodePlace(name) {
       const preset = PRESETS.find(p => p.name.toLowerCase() === name.toLowerCase());
       if (preset) return { lat: preset.lat, lon: preset.lon };
@@ -320,7 +307,6 @@
       return null;
     }
 
-    // ==================== SAVE TRIP ====================
     async function saveTrip() {
       const boyName = document.getElementById('boyName').value.trim();
       const tripDate = document.getElementById('tripDate').value;
@@ -340,7 +326,6 @@
 
       let mapKm = await getRoadDistanceKm(fromLoc, toLoc);
       if (mapKm === null) {
-        // Fallback if offline/unknown place
         mapKm = claimedKm;
         document.getElementById('livePreview').textContent = 'Map distance nahi mili, claimed KM save kiya ja raha hai.';
       } else {
@@ -384,7 +369,6 @@
       showToast(`Saved! (${status} | ₹${amount})`);
       localStorage.setItem('milton_boy_name', boyName);
 
-      // Auto-chain next trip: last To becomes next From
       document.getElementById('fromLoc').value = isRoundTrip ? fromLoc : toLoc;
       document.getElementById('toLoc').value = '';
       document.getElementById('claimedKm').value = '';
@@ -393,7 +377,6 @@
       loadBoyTrips();
     }
 
-    // ==================== LOAD BOY TRIPS ====================
     async function loadBoyTrips() {
       const boyName = document.getElementById('boyName').value.trim();
       const tripDate = document.getElementById('tripDate').value;
@@ -445,7 +428,6 @@
       return 'bg-red-100 text-red-700';
     }
 
-    // ==================== ADMIN REPORT ====================
     async function loadAdminTrips() {
       const fromD = document.getElementById('filterFrom').value;
       const toD = document.getElementById('filterTo').value;
@@ -490,7 +472,6 @@
       document.getElementById('kpiMap').textContent = totalMap.toFixed(1) + ' km';
       document.getElementById('kpiAmount').textContent = '₹' + totalAmt.toFixed(0);
 
-      // Boy-wise summary
       const summary = {};
       rows.forEach(r => {
         if (!summary[r.boy_name]) summary[r.boy_name] = { trips: 0, km: 0, pending: 0, paid: 0 };
@@ -516,7 +497,6 @@
         `).join('')
         : '<p class="text-xs text-slate-400">No data found.</p>';
 
-      // Table body
       const tbody = document.getElementById('adminTableBody');
       tbody.innerHTML = rows.length ? rows.map(r => `
         <tr class="hover:bg-slate-50">

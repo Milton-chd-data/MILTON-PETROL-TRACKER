@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Milton Petrol Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+
+  <!-- Header -->
+  <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Milton Petrol Tracker</h1>
+        <p class="text-xs text-indigo-200">Daily KM Verification & Hisaab</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="tabBoy" onclick="switchTab('boy')" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-indigo-700 shadow">
+          Delivery Boy
+        </button>
+        <button id="tabAdmin" onclick="switchTab('admin')" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-500">
+          Admin Report
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Status Toast -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900"></div>
+
+    <!-- ==================== DELIVERY BOY VIEW ==================== -->
+    <section id="boyView" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">Nayi Trip Entry</h2>
+          <span class="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full font-medium">
+            Rate: ₹<span id="rateLabel">3.5</span> / KM
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Delivery Boy</label>
+            <input id="boyName" list="boyList" type="text" placeholder="Apna naam likho ya select karo"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <datalist id="boyList">
+              <option value="Raju"></option>
+              <option value="Sandeep"></option>
+              <option value="Vikas"></option>
+              <option value="Amit"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">
+              Trip Date <span id="backdateTag" class="hidden ml-1 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">Backdated</span>
+            </label>
+            <input id="tripDate" type="date"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Quick Location Chips -->
+        <div>
+          <p class="text-[11px] font-semibold text-slate-500 mb-1.5">Quick Places (Tap karke bharo):</p>
+          <div class="flex flex-wrap gap-1.5" id="chipsContainer"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kahan Se (From)</label>
+            <input id="fromLoc" type="text" placeholder="e.g., Sarangpur"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kahan Tak (To)</label>
+            <input id="toLoc" type="text" placeholder="e.g., PGI"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Claimed KM (Tumhare hisaab se)</label>
+            <input id="claimedKm" type="number" step="0.1" min="0.1" placeholder="e.g., 12"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex items-center gap-2 pb-2">
+            <input id="roundTrip" type="checkbox" class="h-4 w-4 text-indigo-600 rounded border-slate-300" />
+            <label for="roundTrip" class="text-sm font-medium text-slate-700">Round Trip (Aana-Jana)</label>
+          </div>
+          <button id="checkSaveBtn" onclick="saveTrip()"
+            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm shadow transition">
+            + Check & Save Trip
+          </button>
+        </div>
+
+        <p id="livePreview" class="text-xs text-slate-500 min-h-[1rem]"></p>
+      </div>
+
+      <!-- Today's Trips for selected boy -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-slate-800">Selected Date Trips</h3>
+          <span id="boyTodayTotal" class="text-xs font-bold text-indigo-700">0 trips | ₹0</span>
+        </div>
+        <div id="boyTripsList" class="space-y-2 text-sm text-slate-600">
+          <p class="text-xs text-slate-400">Naam select karke trip save karo...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN REPORT VIEW ==================== -->
+    <section id="adminView" class="hidden space-y-4">
+      <!-- Filters -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">Admin Date-Wise Report</h2>
+          <div class="flex gap-2">
+            <button onclick="loadAdminTrips()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+              Refresh
+            </button>
+            <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">
+              Export CSV / Excel
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Delivery Boy</label>
+            <select id="filterBoy" onchange="renderAdminTable()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="ALL">All Boys</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">From Date</label>
+            <input id="filterFrom" type="date" onchange="loadAdminTrips()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">To Date</label>
+            <input id="filterTo" type="date" onchange="loadAdminTrips()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">KM Status</label>
+            <select id="filterStatus" onchange="renderAdminTable()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="ALL">All Status</option>
+              <option value="Genuine">Genuine</option>
+              <option value="Check">Check</option>
+              <option value="Suspicious">Suspicious</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">Total Trips</p>
+          <p id="kpiTrips" class="text-xl font-bold text-slate-800 mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">Claimed KM</p>
+          <p id="kpiClaimed" class="text-xl font-bold text-indigo-700 mt-0.5">0 km</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">Map KM</p>
+          <p id="kpiMap" class="text-xl font-bold text-slate-800 mt-0.5">0 km</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">Total Amount</p>
+          <p id="kpiAmount" class="text-xl font-bold text-emerald-700 mt-0.5">₹0</p>
+        </div>
+      </div>
+
+      <!-- Boy-wise Summary -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-800 mb-2">Boy-wise Summary (Pending ₹)</h3>
+        <div id="boySummaryCards" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-slate-600 font-semibold">
+              <tr>
+                <th class="px-3 py-2.5">Date</th>
+                <th class="px-3 py-2.5">Boy</th>
+                <th class="px-3 py-2.5">Route</th>
+                <th class="px-3 py-2.5">Claimed</th>
+                <th class="px-3 py-2.5">Map KM</th>
+                <th class="px-3 py-2.5">Check</th>
+                <th class="px-3 py-2.5">Amount</th>
+                <th class="px-3 py-2.5">Payment</th>
+              </tr>
+            </thead>
+            <tbody id="adminTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== SUPABASE CONFIG ====================
+    const SUPABASE_URL = 'https://yagfecxodwsmkwayqsbe.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhZ2ZlY3hvZHdzbWt3YXlxc2JlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzMzIxNzAsImV4cCI6MjEwNzkwODE3MH0.i7SLRrrwNGXqT82SVsD8Pyiw6yLhVO-0ycs8YyesvHc';
+    const RATE_PER_KM = 3.5;
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Quick Tricity preset locations with approx coords for fallback
+    const PRESETS = [
+      { name: 'Sarangpur', lat: 30.7662, lon: 76.7431 },
+      { name: 'Bhabat / Zirakpur', lat: 30.6512, lon: 76.8173 },
+      { name: 'PGI', lat: 30.7649, lon: 76.7752 },
+      { name: 'Sector 17', lat: 30.7415, lon: 76.7821 },
+      { name: 'GMCH-32', lat: 30.7086, lon: 76.7832 },
+      { name: 'Mohali', lat: 30.7046, lon: 76.7179 },
+      { name: 'Panchkula', lat: 30.6942, lon: 76.8606 }
+    ];
+
+    let adminRows = [];
+    let activeChipTarget = 'fromLoc';
+
+    // ==================== INIT ====================
+    document.getElementById('rateLabel').textContent = RATE_PER_KM;
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('tripDate').value = todayStr;
+    document.getElementById('filterFrom').value = todayStr.slice(0, 8) + '01';
+    document.getElementById('filterTo').value = todayStr;
+
+    document.getElementById('fromLoc').addEventListener('focus', () => activeChipTarget = 'fromLoc');
+    document.getElementById('toLoc').addEventListener('focus', () => activeChipTarget = 'toLoc');
+    document.getElementById('tripDate').addEventListener('change', () => {
+      updateBackdateTag();
+      loadBoyTrips();
+    });
+    document.getElementById('boyName').addEventListener('change', () => {
+      localStorage.setItem('milton_boy_name', document.getElementById('boyName').value.trim());
+      loadBoyTrips();
+    });
+
+    const savedBoy = localStorage.getItem('milton_boy_name');
+    if (savedBoy) document.getElementById('boyName').value = savedBoy;
+
+    // Build preset chips
+    const chipsDiv = document.getElementById('chipsContainer');
+    PRESETS.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = p.name;
+      btn.className = 'text-xs px-2.5 py-1 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-medium';
+      btn.onclick = () => {
+        document.getElementById(activeChipTarget).value = p.name;
+        if (activeChipTarget === 'fromLoc') activeChipTarget = 'toLoc';
+      };
+      chipsDiv.appendChild(btn);
+    });
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white ${isError ? 'bg-red-600' : 'bg-emerald-700'}`;
+      setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    function updateBackdateTag() {
+      const sel = document.getElementById('tripDate').value;
+      const tag = document.getElementById('backdateTag');
+      if (sel && sel < todayStr) tag.classList.remove('hidden');
+      else tag.classList.add('hidden');
+    }
+
+    function switchTab(tab) {
+      document.getElementById('boyView').classList.toggle('hidden', tab !== 'boy');
+      document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
+      document.getElementById('tabBoy').className = tab === 'boy'
+        ? 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-indigo-700 shadow'
+        : 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-500';
+      document.getElementById('tabAdmin').className = tab === 'admin'
+        ? 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-indigo-700 shadow'
+        : 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-500';
+      if (tab === 'admin') loadAdminTrips();
+      else loadBoyTrips();
+    }
+
+    // ==================== DISTANCE CALCULATION ====================
+    async function geocodePlace(name) {
+      const preset = PRESETS.find(p => p.name.toLowerCase() === name.toLowerCase());
+      if (preset) return { lat: preset.lat, lon: preset.lon };
+      const q = encodeURIComponent(name + ', Chandigarh, India');
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
+      const data = await res.json();
+      if (data && data.length > 0) return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+      return null;
+    }
+
+    async function getRoadDistanceKm(fromName, toName) {
+      try {
+        const [a, b] = await Promise.all([geocodePlace(fromName), geocodePlace(toName)]);
+        if (!a || !b) return null;
+        const osrm = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`);
+        const json = await osrm.json();
+        if (json.routes && json.routes.length > 0) {
+          return +(json.routes[0].distance / 1000).toFixed(1);
+        }
+      } catch (e) {
+        console.warn('Distance API fallback:', e);
+      }
+      return null;
+    }
+
+    // ==================== SAVE TRIP ====================
+    async function saveTrip() {
+      const boyName = document.getElementById('boyName').value.trim();
+      const tripDate = document.getElementById('tripDate').value;
+      const fromLoc = document.getElementById('fromLoc').value.trim();
+      const toLoc = document.getElementById('toLoc').value.trim();
+      const claimedKm = parseFloat(document.getElementById('claimedKm').value);
+      const isRoundTrip = document.getElementById('roundTrip').checked;
+
+      if (!boyName || !tripDate || !fromLoc || !toLoc || isNaN(claimedKm) || claimedKm <= 0) {
+        showToast('Saari details sahi se bharo!', true);
+        return;
+      }
+
+      const btn = document.getElementById('checkSaveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Checking KM...';
+
+      let mapKm = await getRoadDistanceKm(fromLoc, toLoc);
+      if (mapKm === null) {
+        // Fallback if offline/unknown place
+        mapKm = claimedKm;
+        document.getElementById('livePreview').textContent = 'Map distance nahi mili, claimed KM save kiya ja raha hai.';
+      } else {
+        if (isRoundTrip) mapKm = +(mapKm * 2).toFixed(1);
+      }
+
+      const diffKm = +(claimedKm - mapKm).toFixed(1);
+      let status = 'Genuine';
+      const absTol = Math.max(2, +(mapKm * 0.15).toFixed(1));
+      if (diffKm > absTol + 4) status = 'Suspicious';
+      else if (diffKm > absTol) status = 'Check';
+
+      const amount = +(claimedKm * RATE_PER_KM).toFixed(2);
+      const isBackdated = tripDate < todayStr;
+
+      const { error } = await db.from('petrol_trips').insert([{
+        boy_name: boyName,
+        trip_date: tripDate,
+        is_backdated: isBackdated,
+        from_location: fromLoc,
+        to_location: toLoc,
+        is_round_trip: isRoundTrip,
+        claimed_km: claimedKm,
+        map_km: mapKm,
+        diff_km: diffKm,
+        status,
+        rate_per_km: RATE_PER_KM,
+        amount,
+        payment_status: 'Pending'
+      }]);
+
+      btn.disabled = false;
+      btn.textContent = '+ Check & Save Trip';
+
+      if (error) {
+        console.error(error);
+        showToast('Error: ' + error.message, true);
+        return;
+      }
+
+      showToast(`Saved! (${status} | ₹${amount})`);
+      localStorage.setItem('milton_boy_name', boyName);
+
+      // Auto-chain next trip: last To becomes next From
+      document.getElementById('fromLoc').value = isRoundTrip ? fromLoc : toLoc;
+      document.getElementById('toLoc').value = '';
+      document.getElementById('claimedKm').value = '';
+      document.getElementById('roundTrip').checked = false;
+      activeChipTarget = 'toLoc';
+      loadBoyTrips();
+    }
+
+    // ==================== LOAD BOY TRIPS ====================
+    async function loadBoyTrips() {
+      const boyName = document.getElementById('boyName').value.trim();
+      const tripDate = document.getElementById('tripDate').value;
+      const list = document.getElementById('boyTripsList');
+      if (!boyName) {
+        list.innerHTML = '<p class="text-xs text-slate-400">Apna naam select karo.</p>';
+        return;
+      }
+
+      const { data, error } = await db
+        .from('petrol_trips')
+        .select('*')
+        .eq('boy_name', boyName)
+        .eq('trip_date', tripDate)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        list.innerHTML = `<p class="text-xs text-red-500">${error.message}</p>`;
+        return;
+      }
+
+      if (!data.length) {
+        list.innerHTML = '<p class="text-xs text-slate-400">Is date par koi trip nahi hai.</p>';
+        document.getElementById('boyTodayTotal').textContent = '0 trips | ₹0';
+        return;
+      }
+
+      const totalAmt = data.reduce((s, r) => s + Number(r.amount), 0);
+      const totalKm = data.reduce((s, r) => s + Number(r.claimed_km), 0);
+      document.getElementById('boyTodayTotal').textContent = `${data.length} trips | ${totalKm.toFixed(1)} km | ₹${totalAmt.toFixed(0)}`;
+
+      list.innerHTML = data.map(r => `
+        <div class="flex items-center justify-between border border-slate-100 rounded-xl px-3 py-2 bg-slate-50">
+          <div>
+            <p class="font-semibold text-slate-800 text-xs">${r.from_location} → ${r.to_location} ${r.is_round_trip ? '(Round)' : ''}</p>
+            <p class="text-[11px] text-slate-500">Claimed: ${r.claimed_km} km | Map: ${r.map_km} km</p>
+          </div>
+          <div class="text-right">
+            <span class="inline-block text-[10px] px-2 py-0.5 rounded-full font-bold ${badgeClass(r.status)}">${r.status}</span>
+            <p class="text-xs font-bold text-slate-800 mt-0.5">₹${Number(r.amount).toFixed(0)}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function badgeClass(s) {
+      if (s === 'Genuine') return 'bg-emerald-100 text-emerald-700';
+      if (s === 'Check') return 'bg-amber-100 text-amber-800';
+      return 'bg-red-100 text-red-700';
+    }
+
+    // ==================== ADMIN REPORT ====================
+    async function loadAdminTrips() {
+      const fromD = document.getElementById('filterFrom').value;
+      const toD = document.getElementById('filterTo').value;
+
+      let query = db.from('petrol_trips').select('*').order('trip_date', { ascending: false }).order('created_at', { ascending: false });
+      if (fromD) query = query.gte('trip_date', fromD);
+      if (toD) query = query.lte('trip_date', toD);
+
+      const { data, error } = await query;
+      if (error) {
+        showToast('Load error: ' + error.message, true);
+        return;
+      }
+
+      adminRows = data || [];
+      const boySet = [...new Set(adminRows.map(r => r.boy_name))];
+      const sel = document.getElementById('filterBoy');
+      const prev = sel.value;
+      sel.innerHTML = '<option value="ALL">All Boys</option>' + boySet.map(b => `<option value="${b}">${b}</option>`).join('');
+      if (boySet.includes(prev)) sel.value = prev;
+
+      renderAdminTable();
+    }
+
+    function getFilteredAdminRows() {
+      const boy = document.getElementById('filterBoy').value;
+      const st = document.getElementById('filterStatus').value;
+      return adminRows.filter(r =>
+        (boy === 'ALL' || r.boy_name === boy) &&
+        (st === 'ALL' || r.status === st)
+      );
+    }
+
+    function renderAdminTable() {
+      const rows = getFilteredAdminRows();
+      const totalClaimed = rows.reduce((s, r) => s + Number(r.claimed_km), 0);
+      const totalMap = rows.reduce((s, r) => s + Number(r.map_km), 0);
+      const totalAmt = rows.reduce((s, r) => s + Number(r.amount), 0);
+
+      document.getElementById('kpiTrips').textContent = rows.length;
+      document.getElementById('kpiClaimed').textContent = totalClaimed.toFixed(1) + ' km';
+      document.getElementById('kpiMap').textContent = totalMap.toFixed(1) + ' km';
+      document.getElementById('kpiAmount').textContent = '₹' + totalAmt.toFixed(0);
+
+      // Boy-wise summary
+      const summary = {};
+      rows.forEach(r => {
+        if (!summary[r.boy_name]) summary[r.boy_name] = { trips: 0, km: 0, pending: 0, paid: 0 };
+        summary[r.boy_name].trips++;
+        summary[r.boy_name].km += Number(r.claimed_km);
+        if (r.payment_status === 'Paid') summary[r.boy_name].paid += Number(r.amount);
+        else summary[r.boy_name].pending += Number(r.amount);
+      });
+
+      const sumDiv = document.getElementById('boySummaryCards');
+      sumDiv.innerHTML = Object.keys(summary).length
+        ? Object.entries(summary).map(([name, v]) => `
+          <div class="border border-slate-200 rounded-xl p-2.5 bg-slate-50 flex justify-between items-center">
+            <div>
+              <p class="font-bold text-slate-800">${name}</p>
+              <p class="text-[11px] text-slate-500">${v.trips} trips • ${v.km.toFixed(1)} km</p>
+            </div>
+            <div class="text-right">
+              <p class="font-bold text-amber-700">Pending: ₹${v.pending.toFixed(0)}</p>
+              <p class="text-[10px] text-emerald-700">Paid: ₹${v.paid.toFixed(0)}</p>
+            </div>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-slate-400">No data found.</p>';
+
+      // Table body
+      const tbody = document.getElementById('adminTableBody');
+      tbody.innerHTML = rows.length ? rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 whitespace-nowrap">
+            ${r.trip_date}
+            ${r.is_backdated ? '<span class="block text-[9px] text-amber-700 font-bold">Backdated</span>' : ''}
+          </td>
+          <td class="px-3 py-2 font-semibold">${r.boy_name}</td>
+          <td class="px-3 py-2">${r.from_location} → ${r.to_location} ${r.is_round_trip ? '(R)' : ''}</td>
+          <td class="px-3 py-2 font-semibold">${r.claimed_km} km</td>
+          <td class="px-3 py-2 text-slate-500">${r.map_km} km</td>
+          <td class="px-3 py-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass(r.status)}">
+              ${r.status} ${r.diff_km > 0 ? `(+${r.diff_km})` : ''}
+            </span>
+          </td>
+          <td class="px-3 py-2 font-bold">₹${Number(r.amount).toFixed(0)}</td>
+          <td class="px-3 py-2">
+            <button onclick="togglePaid('${r.id}', '${r.payment_status}')"
+              class="px-2.5 py-1 rounded-lg text-[10px] font-bold ${r.payment_status === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+              ${r.payment_status}
+            </button>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="8" class="text-center py-6 text-slate-400">Koi entry nahi mili.</td></tr>';
+    }
+
+    async function togglePaid(id, currentStatus) {
+      const next = currentStatus === 'Paid' ? 'Pending' : 'Paid';
+      const { error } = await db.from('petrol_trips').update({ payment_status: next }).eq('id', id);
+      if (error) {
+        showToast('Update error: ' + error.message, true);
+        return;
+      }
+      const row = adminRows.find(r => r.id === id);
+      if (row) row.payment_status = next;
+      renderAdminTable();
+      showToast(`Marked as ${next}`);
+    }
+
+    function exportCSV() {
+      const rows = getFilteredAdminRows();
+      if (!rows.length) {
+        showToast('Export karne ke liye koi data nahi hai.', true);
+        return;
+      }
+      const headers = ['Date', 'Boy', 'From', 'To', 'Round Trip', 'Claimed KM', 'Map KM', 'Diff KM', 'Status', 'Amount', 'Payment', 'Backdated'];
+      const csv = [headers.join(',')].concat(rows.map(r => [
+        r.trip_date,
+        `"${r.boy_name}"`,
+        `"${r.from_location}"`,
+        `"${r.to_location}"`,
+        r.is_round_trip ? 'Yes' : 'No',
+        r.claimed_km,
+        r.map_km,
+        r.diff_km,
+        r.status,
+        r.amount,
+        r.payment_status,
+        r.is_backdated ? 'Yes' : 'No'
+      ].join(','))).join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `milton-petrol-report-${todayStr}.csv`;
+      a.click();
+    }
+
+    loadBoyTrips();
+  </script>
+</body>
+</html>
